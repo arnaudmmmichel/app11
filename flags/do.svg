@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="flag-simple-do" viewBox="0 0 640 480">
+<path fill="#fff" d="M0 0h640v480H0z"/>
+<path fill="#002d62" d="M0 0h275v195H0zm365 285h275v195H365z"/><path fill="#ce1126" d="M365 0h275v195H365zM0 285h275v195H0z"/>
+<path fill="none" stroke="#1e8b37" stroke-width="10" d="M272 214c-6 36 14 70 48 78 34-8 54-42 48-78"/>
+<path fill="#002d62" stroke="#ce9c00" stroke-width="3" d="M292 198h56v56c0 14-14 22-28 26-14-4-28-12-28-26z"/>
+<path fill="#ce1126" d="M322 228h24v24c0 10-12 18-24 22zM294 200h24v24h-24z"/><path fill="#fff" d="M316 198h8v82h-8zM292 222h56v8h-56z"/>
+</svg>

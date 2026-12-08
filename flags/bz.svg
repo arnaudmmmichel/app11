@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="flag-simple-bz" viewBox="0 0 640 480">
+<path fill="#ce1126" d="M0 0h640v480H0z"/><path fill="#171696" d="M0 48h640v384H0z"/>
+<circle cx="320" cy="240" r="150" fill="#fff"/>
+<circle cx="320" cy="240" r="128" fill="none" stroke="#1e8b37" stroke-width="16" stroke-dasharray="14 6"/>
+<path fill="#fff" stroke="#000" stroke-width="3" d="M266 170h108v86c0 30-30 46-54 52-24-6-54-22-54-52z"/>
+<path fill="#5c8a2e" d="M268 252h104c-4 26-30 42-52 48-22-6-48-22-52-48z"/><path fill="#3b9bd6" d="M269 214h102v38H269z"/>
+<path fill="#7b4b1c" d="M314 120h12v52h-12z"/><path fill="#1e8b37" d="M320 92c-30 6-40 22-46 34 20-12 34-14 46-14s26 2 46 14c-6-12-16-28-46-34z"/>
+</svg>

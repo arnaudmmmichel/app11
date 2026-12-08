@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="flag-simple-ad" viewBox="0 0 640 480">
+<path fill="#10069f" d="M0 0h205v480H0z"/><path fill="#fedf00" d="M205 0h230v480H205z"/><path fill="#d50032" d="M435 0h205v480H435z"/>
+<path fill="#fedf00" stroke="#b07e19" stroke-width="6" d="M262 170h116v110c0 40-30 58-58 66-28-8-58-26-58-66z"/>
+<path fill="#d50032" d="M328 176h8v66h-8zm20 0h8v66h-8zM270 246h8v36h-8zm20 0h8v50h-8z"/>
+<path fill="none" stroke="#b07e19" stroke-width="4" d="M320 170v170M262 244h116"/>
+</svg>

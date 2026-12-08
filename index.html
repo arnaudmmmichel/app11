@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>app11</title>
+<meta name="claude:search" content="Application mobile de culture générale en cartes : on fait glisser à gauche et à droite pour changer de catégorie et on défile vers le bas pour continuer la série : quiz drapeaux et capitales, fiches des 195 pays avec carte du monde, questions de culture générale, devinettes logiques, focus sur Bilbao et Bruxelles, apprentissage du basque (euskera) avec les 1 000 mots les plus utiles en français, espagnol et basque, fiches de survie avec schémas, affirmations positives et astuces de bonheur prouvées par la science. Fond noir, texte blanc, style minimaliste façon iOS, comme un fil de cartes à la Tinder ou des stories.">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="app11">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calme, net, une idée par carte, comme un widget iOS.
+   IDEA: un paquet de cartes de savoir qu'on fait défiler du pouce.
+   PICTURE: chaque carte porte son objet (drapeau, carte du monde, schéma au trait, grande phrase).
+   COLOUR and TYPE: noir pur, blanc, gris iOS ; un point de couleur par catégorie ; police système Apple, Inter en secours.
+   LAYOUT: plein écran, barre fine en haut (catégorie, compteur), contenu centré, navigation en bas. */
+:root{color-scheme:dark;--bg:#000;--ink:#fff;--mute:#8e8e93;--line:#2c2c2e;--card:#1c1c1e;--ok:#30d158;--ko:#ff453a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+.app{height:100%;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 22px 6px;font-size:14px;color:var(--mute)}
+.cat{display:flex;align-items:center;gap:8px;color:var(--ink);font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--c,#fff)}
+.feed{flex:1;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.feed::-webkit-scrollbar{display:none}
+.col{flex:0 0 100%;position:relative;scroll-snap-align:center;scroll-snap-stop:always;overflow-x:hidden;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior-y:contain;scrollbar-width:none}
+.col::-webkit-scrollbar{display:none}
+.card{min-height:100%;scroll-snap-align:start;scroll-snap-stop:always;padding:18px 24px 22px;display:flex;flex-direction:column}
+/* 2 000+ cartes : le navigateur ne met en page que celles proches de l'écran ; hors écran, une carte garde sa dernière hauteur connue (sinon la hauteur d'écran). */
+.card{content-visibility:auto;contain-intrinsic-size:auto 1px}
+.more{align-self:center;margin-top:22px;color:var(--mute);font-size:13px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.more i{font-style:normal;font-size:18px;animation:b 1.6s ease-in-out infinite}
+@keyframes b{50%{transform:translateY(4px)}}
+.end .in{text-align:center;align-items:center}
+.end .tick{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--card);font-size:24px;color:var(--c)}
+.in{margin:auto 0;width:100%;max-width:520px;align-self:center;display:flex;flex-direction:column;gap:18px}
+.kicker{font-size:14px;color:var(--mute);margin:0}
+h1{font:700 32px/1.08 -apple-system,BlinkMacSystemFont,"SF Pro Display","Inter",sans-serif;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h1.big{font-size:clamp(30px,8.5vw,40px);line-height:1.12}
+p{margin:0}
+.sub{color:var(--mute)}
+.flag{width:min(72%,260px);border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px #3a3a3c;display:block;align-self:center}
+.flag svg{display:block;width:100%;height:auto}
+.flag img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#1c1c1e}
+.src.fl{text-align:center;margin-top:-10px}
+.loading{flex:0 0 100%;display:grid;place-items:center;color:var(--mute);font-size:15px}
+.flag.sm{width:84px;border-radius:6px;align-self:auto}
+.opts{display:grid;gap:10px}
+.opt{font:inherit;font-weight:500;color:var(--ink);background:var(--card);border:1px solid transparent;border-radius:14px;min-height:52px;padding:12px 16px;text-align:left;cursor:pointer;transition:background .2s,border-color .2s}
+.opt:focus-visible,.nav button:focus-visible,.reveal:focus-visible{outline:2px solid #0a84ff;outline-offset:2px}
+.opt.ok{background:rgba(48,209,88,.18);border-color:var(--ok)}
+.opt.ko{background:rgba(255,69,58,.18);border-color:var(--ko)}
+.opt:disabled{cursor:default}
+.expl{display:none;color:#d1d1d6}
+.done .expl,.shown .ans{display:block}
+.map{position:relative;height:190px;border-radius:16px;background:#0b0b0c;overflow:hidden}
+.map svg{position:absolute;inset:0;width:100%;height:100%}
+.map .wait{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:14px}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border-radius:14px;overflow:hidden}
+.facts div{background:var(--card);padding:12px 14px}
+.facts b{display:block;font-size:13px;font-weight:500;color:var(--mute)}
+.facts span{font-weight:600;white-space:nowrap}
+.fact{background:var(--card);border-radius:14px;padding:14px 16px}
+.fact b{display:block;font-size:13px;font-weight:500;color:var(--mute);margin-bottom:4px}
+.row{display:flex;align-items:center;gap:14px}
+.reveal{font:inherit;font-weight:600;color:#000;background:#fff;border:0;border-radius:999px;min-height:48px;padding:0 22px;align-self:flex-start;cursor:pointer}
+.shown .reveal{display:none}
+.ans{display:none}
+.ans h2{font:700 26px/1.15 -apple-system,BlinkMacSystemFont,"SF Pro Display","Inter",sans-serif;margin:0 0 8px}
+.tag{align-self:flex-start;font-size:13px;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:3px 10px}
+.schema{background:#0b0b0c;border-radius:16px;padding:10px}
+.schema svg{display:block;width:100%;height:auto;max-height:240px}
+.schema text{font:500 12px -apple-system,BlinkMacSystemFont,"Inter",sans-serif;fill:#d1d1d6}
+ol{margin:0;padding:0;list-style:none;counter-reset:s;display:grid;gap:10px}
+ol li{counter-increment:s;display:grid;grid-template-columns:28px 1fr;gap:8px}
+ol li::before{content:counter(s);width:24px;height:24px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:13px;font-weight:600}
+.warn{font-size:15px;color:#d1d1d6;border-left:2px solid var(--c);padding-left:12px}
+blockquote{margin:0}
+.src{font-size:13px;color:var(--mute)}
+h1.eu{font-size:clamp(34px,10vw,48px);line-height:1.1;overflow-wrap:anywhere}
+.tri{display:grid;gap:1px;background:var(--line);border-radius:14px;overflow:hidden}
+.tri div{background:var(--card);padding:12px 16px;font-size:19px;font-weight:600}
+.tri b{display:block;font-size:13px;font-weight:500;color:var(--mute)}
+.nav{display:flex;align-items:center;gap:14px;padding:8px 22px 14px}
+.nav button{width:44px;height:44px;border-radius:50%;border:0;background:var(--card);color:var(--ink);font-size:20px;cursor:pointer}
+.nav button:disabled{opacity:.3}
+.dots{flex:1;display:flex;justify-content:center;gap:10px}
+.dots span{width:7px;height:7px;border-radius:50%;background:#3a3a3c;transition:background .2s,transform .2s}
+.dots span.on{background:var(--c);transform:scale(1.35)}
+.pulse{animation:p 1.8s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes p{0%{transform:scale(.4);opacity:.9}100%{transform:scale(2.2);opacity:0}}
+@media(prefers-reduced-motion:reduce){.pulse,.more i{animation:none}.dots span{transition:none}}
+@media(min-height:760px){.map{height:220px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header><div class="cat" id="cat"><span class="dot"></span><span>app11</span></div><div id="count"></div></header>
+  <main class="feed" id="feed" aria-live="polite"><div class="loading" id="loading">Chargement des cartes…</div></main>
+  <div class="nav"><button id="prev" aria-label="Catégorie précédente">‹</button><div class="dots" id="dots"></div><button id="next" aria-label="Catégorie suivante">›</button></div>
+</div>
+<script src="schemas.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script>
+{
+const CATS={
+  quiz:{n:'Quiz',c:'#0a84ff'},pays:{n:'Découverte',c:'#64d2ff'},culture:{n:'Culture',c:'#ffd60a'},
+  logique:{n:'Logique',c:'#30d158',focus:'Devinette logique'},
+  bilbao:{n:'Bilbao',c:'#ff453a',focus:'Focus Bilbao'},bruxelles:{n:'Bruxelles',c:'#5e5ce6',focus:'Focus Bruxelles'},
+  euskera:{n:'Euskera',c:'#66d4cf'},
+  survie:{n:'Survie',c:'#ff9f0a'},positif:{n:'Positif',c:'#ff375f'},hack:{n:'Brain hack',c:'#bf5af2'}
+};
+const KEYS=Object.keys(CATS);
+const SCHEMAS=window.SCHEMAS||{};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const flagImg=(code,cls)=>`<div class="flag${cls?' '+cls:''}"><img src="flags/${esc(code)}.svg" alt="" loading="lazy" decoding="async"></div>`;
+const R={
+  quiz:c=>`<p class="kicker">${esc(c.k)}</p><h1>${esc(c.q)}</h1>${c.flag?flagImg(c.flag)+(c.simple?'<p class="src fl">Drapeau simplifié</p>':''):''}
+    <div class="opts">${c.o.map((o,i)=>`<button class="opt" data-i="${i}">${esc(o)}</button>`).join('')}</div>${c.e?`<p class="expl">${esc(c.e)}</p>`:''}`,
+  pays:c=>`<div class="row">${flagImg(c.flag,'sm')}<div><p class="kicker">Pays du jour</p><h1>${esc(c.name)}</h1></div></div>
+    <div class="map" data-id="${esc(c.id)}" data-ll="${c.ll?esc(c.ll.join(',')):''}"><div class="wait">Carte du monde…</div></div>
+    <div class="facts"><div><b>Capitale</b>${esc(c.cap)}</div><div><b>Habitants</b><span>${esc(c.pop)}</span></div><div><b>Langue</b>${esc(c.lang)}</div><div><b>Superficie</b><span>${esc(c.area)}</span></div></div>
+    <div class="fact"><b>Le saviez-vous ?</b>${esc(c.fact)}</div><p class="src">${esc(c.src)}${c.simple?' · Drapeau simplifié':''}</p>`,
+  culture:(c,k)=>`${CATS[k].focus?`<p class="kicker">${esc(CATS[k].focus)}</p>`:''}<span class="tag">${esc(c.tag)}</span><h1>${esc(c.q)}</h1><button class="reveal">Voir la réponse</button><div class="ans"><h2>${esc(c.a)}</h2><p class="sub">${esc(c.d)}</p></div>`,
+  survie:c=>`<p class="kicker">${esc(c.k)} · vie off-grid</p><h1>${esc(c.title)}</h1>${SCHEMAS[c.schema]?`<div class="schema">${SCHEMAS[c.schema]}</div>`:''}
+    <ol>${c.steps.map(s=>`<li><span>${esc(s)}</span></li>`).join('')}</ol><p class="warn">${esc(c.warn)}</p>`,
+  positif:c=>`<p class="kicker">${esc(c.k)}</p><blockquote><h1 class="big">${c.quote?`« ${esc(c.text)} »`:esc(c.text)}</h1></blockquote><p class="sub">${c.quote?'— ':''}${esc(c.sub)}</p>`,
+  eus:c=>`<p class="kicker">${esc(c.k)} · Euskara</p><h1 class="eu" lang="eu">${esc(c.eu)}</h1>
+    <div class="tri"><div><b>Français</b><span lang="fr">${esc(c.fr)}</span></div><div><b>Español</b><span lang="es">${esc(c.es)}</span></div></div>${c.n?`<p class="sub">${esc(c.n)}</p>`:''}`,
+  eusintro:()=>`<p class="kicker">Euskara · le basque</p><h1>1 000 mots pour parler basque</h1>
+    <p class="sub">On estime souvent qu'un millier de mots courants suffit pour comprendre environ 80 % d'une conversation de tous les jours. Les voici, du plus fréquent au moins fréquent, en basque standard (euskara batua), avec une phrase courte toutes les 8 cartes.</p>
+    <div class="fact"><b>Prononciation</b>u = ou · z = s · s = s chuintant, entre s et ch · x = ch · tx = tch · tz = ts · j = y (ou j espagnol selon la région) · h souvent muet · r roulé</div>`,
+  hack:c=>`<p class="kicker">Prouvé par la science</p><h1>${esc(c.title)}</h1><div class="fact"><b>Le geste</b>${esc(c.how)}</div><div class="fact"><b>Ce que montre la recherche</b>${esc(c.proof)}</div><p class="src">Source : ${esc(c.src)}</p>`
+};
+const feed=document.getElementById('feed');
+const catEl=document.getElementById('cat'),countEl=document.getElementById('count'),dotsEl=document.getElementById('dots'),prev=document.getElementById('prev'),next=document.getElementById('next');
+let DATA=null,cols=[],cur=0,pos=KEYS.map(()=>0);
+const store={get(){try{return JSON.parse(localStorage.getItem('app11.pos')||'null')}catch(e){return null}},set(v){try{localStorage.setItem('app11.pos',JSON.stringify(v))}catch(e){}}};
+const NEXT=ci=>ci<KEYS.length-1?`Swipez pour passer à « ${esc(CATS[KEYS[ci+1]].n)} »`:'Vous avez fait le tour des catégories';
+const show=()=>{
+  const c=CATS[KEYS[cur]],n=DATA[KEYS[cur]].length,k=pos[cur];
+  catEl.innerHTML=`<span class="dot" style="--c:${c.c}"></span><span>${esc(c.n)}</span>`;
+  countEl.textContent=k<n?`${k+1} / ${n}`:'Fin';
+  [...dotsEl.children].forEach((d,i)=>d.classList.toggle('on',i===cur));
+  prev.disabled=cur===0;next.disabled=cur===KEYS.length-1;
+};
+const save=()=>store.set({cur,pos:Object.fromEntries(KEYS.map((k,i)=>[k,pos[i]]))});
+const goCat=i=>{if(i<0||i>=KEYS.length)return;feed.scrollTo({left:i*feed.clientWidth,behavior:'smooth'})};
+const goCard=d=>{const col=cols[cur],cs=col.children,k=Math.max(0,Math.min(cs.length-1,pos[cur]+d));col.scrollTo({top:cs[k].offsetTop,behavior:'smooth'})};
+let world=null;
+const drawMap=box=>{
+  if(!world||box.dataset.done)return;const W=box.clientWidth,H=box.clientHeight;if(!W||!H)return;
+  const target=world.countries.features.find(f=>f.id===box.dataset.id);
+  const ll=!target&&box.dataset.ll?box.dataset.ll.split(',').map(Number):null;
+  const proj=d3.geoEqualEarth().fitExtent([[8,8],[W-8,H-8]],world.land);
+  if(ll){const base=proj.scale();proj.rotate([-ll[0],0]).scale(base*4).translate([W/2,H/2]);const [x,y]=proj(ll);const [tx,ty]=proj.translate();proj.translate([tx+W/2-x,ty+H/2-y])}
+  else if(target){const c=d3.geoCentroid(target),base=proj.scale();proj.rotate([-c[0],0]).fitExtent([[W*.38,H*.3],[W*.62,H*.7]],target);proj.scale(Math.max(base*2.4,Math.min(base*9,proj.scale()))).translate([W/2,H/2]);const [x,y]=proj(c);const [tx,ty]=proj.translate();proj.translate([tx+W/2-x,ty+H/2-y])}
+  const path=d3.geoPath(proj);
+  const [cx,cy]=ll?proj(ll):target?proj(d3.geoCentroid(target)):[W/2,H/2];
+  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Carte du monde"><path d="${path({type:'Sphere'})}" fill="none" stroke="#1c1c1e"/>
+    ${world.countries.features.map(f=>`<path d="${path(f)}" fill="${f.id===box.dataset.id?'#fff':'#3a3a3c'}" stroke="#0b0b0c" stroke-width=".5"/>`).join('')}
+    <circle class="pulse" cx="${cx}" cy="${cy}" r="14" fill="none" stroke="#fff" stroke-width="1.5"/><circle cx="${cx}" cy="${cy}" r="3" fill="#fff"/></svg>`;
+  box.dataset.done='1';
+};
+const mapIO=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){drawMap(e.target);if(e.target.dataset.done)mapIO.unobserve(e.target)}}),{rootMargin:'300px'});
+const build=()=>{
+  feed.innerHTML=KEYS.map((k,ci)=>{const g=DATA[k];return `<div class="col" data-c="${ci}" style="--c:${CATS[k].c}" aria-label="${esc(CATS[k].n)}">${g.map((c,j)=>`<section class="card" data-k="${k}" data-j="${j}" aria-label="Carte ${j+1} sur ${g.length}"><div class="in">${R[c.t](c,k)}</div><p class="more"><span>Suite</span><i>↓</i></p></section>`).join('')}
+    <section class="card end"><div class="in"><div class="tick">✓</div><h1>Série terminée</h1><p class="sub">${NEXT(ci)}</p><button class="reveal again">Recommencer la série</button></div></section></div>`}).join('');
+  cols=[...feed.children];
+  dotsEl.innerHTML=KEYS.map(k=>`<span style="--c:${CATS[k].c}"></span>`).join('');
+  const saved=store.get();
+  if(saved&&saved.pos)KEYS.forEach((k,i)=>{const n=+saved.pos[k]||0;pos[i]=Math.min(n,DATA[k].length);cols[i].scrollTop=cols[i].children[pos[i]].offsetTop});
+  if(saved&&saved.cur>=0&&saved.cur<KEYS.length){cur=saved.cur;feed.scrollLeft=cur*feed.clientWidth}
+  feed.addEventListener('scroll',()=>{const i=Math.round(feed.scrollLeft/feed.clientWidth);if(i!==cur&&i>=0&&i<KEYS.length){cur=i;show();save()}},{passive:true});
+  cols.forEach((col,ci)=>col.addEventListener('scroll',()=>{const mid=col.scrollTop+col.clientHeight/2,cs=col.children;let lo=0,hi=cs.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(cs[m].offsetTop<=mid)lo=m;else hi=m-1}if(lo!==pos[ci]){pos[ci]=lo;if(ci===cur)show();save()}},{passive:true}));
+  document.querySelectorAll('.map').forEach(m=>mapIO.observe(m));
+  show();
+};
+feed.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const card=b.closest('.card');
+  if(b.classList.contains('again')){const col=card.parentElement;col.scrollTo({top:0,behavior:'smooth'});return}
+  if(b.classList.contains('opt')){
+    const c=DATA[card.dataset.k][card.dataset.j];const i=+b.dataset.i;
+    card.querySelectorAll('.opt').forEach(x=>{x.disabled=true;if(+x.dataset.i===c.a)x.classList.add('ok')});
+    if(i!==c.a)b.classList.add('ko');
+    card.querySelector('.in').classList.add('done');
+  }
+  if(b.classList.contains('reveal'))card.querySelector('.in').classList.add('shown');
+});
+prev.addEventListener('click',()=>goCat(cur-1));next.addEventListener('click',()=>goCat(cur+1));
+document.addEventListener('keydown',e=>{if(!DATA)return;const m={ArrowRight:()=>goCat(cur+1),ArrowLeft:()=>goCat(cur-1),ArrowDown:()=>goCard(1),ArrowUp:()=>goCard(-1)}[e.key];if(m){e.preventDefault();m()}});
+fetch('data/cards.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{DATA=d;build()})
+  .catch(()=>{document.getElementById('loading').textContent='Impossible de charger les cartes. Rechargez la page.'});
+fetch('countries-110m.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(t=>{
+  const countries=topojson.feature(t,t.objects.countries);
+  countries.features=countries.features.filter(f=>f.id!=='010');
+  world={countries,land:{type:'FeatureCollection',features:countries.features}};
+  document.querySelectorAll('.map').forEach(m=>{mapIO.unobserve(m);mapIO.observe(m)});
+}).catch(()=>{});
+// Hors ligne : le service worker garde l'app en cache quand elle est installée (pas dans un aperçu intégré).
+try{if('serviceWorker' in navigator&&window.top===window&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="flag-simple-va" viewBox="0 0 640 480">
+<path fill="#ffe000" d="M0 0h320v480H0z"/><path fill="#fff" d="M320 0h320v480H320z"/>
+<g stroke-width="16" stroke-linecap="round"><path stroke="#d4a017" d="M392 210l150 150"/><path stroke="#a6a6a6" d="M542 210 392 360"/></g>
+<path fill="#d4a017" d="M380 344h30v30h-30z"/><path fill="#a6a6a6" d="M530 344h30v30h-30z"/>
+<g fill="#fff" stroke="#999" stroke-width="3"><path d="M436 196c0-56 18-90 34-96 16 6 34 40 34 96z"/></g>
+<g fill="#d4a017"><path d="M436 180h68v10h-68zM440 150h60v9h-60zM446 122h48v9h-48zM464 84h12v16h-12zM458 90h24v6h-24z"/></g>
+</svg>

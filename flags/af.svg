@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="flag-simple-af" viewBox="0 0 640 480">
+<path fill="#000" d="M0 0h213v480H0z"/><path fill="#be0000" d="M213 0h214v480H213z"/><path fill="#007a36" d="M427 0h213v480H427z"/>
+<circle cx="320" cy="240" r="92" fill="none" stroke="#fff" stroke-width="10" stroke-dasharray="18 8"/>
+<path fill="#fff" d="M276 280v-50h88v50zM300 230a20 20 0 0 1 40 0zM314 208h12v-18h-12z"/>
+</svg>
