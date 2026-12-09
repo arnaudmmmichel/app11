@@ -29,9 +29,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 -apple-system
 header{display:flex;align-items:center;justify-content:space-between;padding:14px 22px 6px;font-size:14px;color:var(--mute)}
 .cat{display:flex;align-items:center;gap:8px;color:var(--ink);font-weight:600}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--c,#fff)}
-.feed{flex:1;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.feed{flex:1;position:relative;overflow:hidden}
 .feed::-webkit-scrollbar{display:none}
-.col{flex:0 0 100%;position:relative;scroll-snap-align:center;scroll-snap-stop:always;overflow-x:hidden;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior-y:contain;scrollbar-width:none}
+.col{position:absolute;inset:0;touch-action:pan-y;will-change:transform;overflow-x:hidden;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior-y:contain;scrollbar-width:none}
 .col::-webkit-scrollbar{display:none}
 .card{min-height:100%;scroll-snap-align:start;scroll-snap-stop:always;padding:18px 24px 22px;display:flex;flex-direction:column}
 /* 2 000+ cartes : le navigateur ne met en page que celles proches de l'écran ; hors écran, une carte garde sa dernière hauteur connue (sinon la hauteur d'écran). */
@@ -171,12 +171,15 @@ const grow=ci=>{
   col.insertAdjacentHTML('beforeend',h);
   col.querySelectorAll('.map:not([data-obs])').forEach(m=>{m.dataset.obs='1';mapIO.observe(m)});
 };
-// Catégories en boucle : les 10 colonnes restent dans la page ; la propriété CSS order place la catégorie courante au milieu,
-// et on recentre sans animation quand le défilement s'arrête. Chaque colonne garde ainsi sa position verticale.
-const CENTER=Math.floor(NK/2);
-const layout=()=>{cols.forEach((col,i)=>col.style.order=mod(i-cur+CENTER));feed.scrollLeft=CENTER*feed.clientWidth};
-const visIdx=()=>Math.round(feed.scrollLeft/feed.clientWidth);
-const goCat=dir=>feed.scrollTo({left:(visIdx()+dir)*feed.clientWidth,behavior:'smooth'});
+// Catégories en boucle, sans butée : pas de bande de défilement horizontal. Les 10 colonnes sont superposées ;
+// la courante est au centre, ses deux voisines juste à gauche et à droite, les autres cachées. Le doigt déplace les trois,
+// et au lâcher on passe à la voisine (ou on revient). Chaque colonne garde sa position verticale.
+let dx=0;
+const place=drag=>{const W=feed.clientWidth;cols.forEach((col,i)=>{const r=mod(i-cur+1)-1,near=r<=1;
+  col.style.transition=drag?'none':'transform .32s cubic-bezier(.2,.8,.2,1)';
+  col.style.transform=`translate3d(${near?r*W+dx:2*W}px,0,0)`;col.style.visibility=near?'visible':'hidden';
+  col.setAttribute('aria-hidden',r!==0)})};
+const goCat=dir=>{cur=mod(cur+dir);dx=0;place(false);show();save()};
 const goCard=dir=>{const col=cols[cur],cs=[...col.children],k=cs.findIndex(x=>x.offsetTop+x.offsetHeight/2>col.scrollTop),t=cs[Math.max(0,Math.min(cs.length-1,k+dir))];col.scrollTo({top:t.offsetTop,behavior:'smooth'})};
 let world=null;
 const drawMap=box=>{
@@ -205,12 +208,24 @@ const build=()=>{
   cols.forEach((_,ci)=>{grow(ci);deck[ci].atPin=!!cols[ci].querySelector('[data-s="-1"]')});
   dotsEl.innerHTML=KEYS.map(k=>`<span style="--c:${CATS[k].c}"></span>`).join('');
   if(Number.isInteger(saved.cur)&&saved.cur>=0&&saved.cur<NK)cur=saved.cur;
-  layout();
-  let t=0;
-  const settle=()=>{const v=visIdx();if(v!==CENTER){cur=mod(cur+v-CENTER);layout();show();save()}};
-  feed.addEventListener('scroll',()=>{const c=mod(cur+visIdx()-CENTER);if(c!==+dotsEl.dataset.on){dotsEl.dataset.on=c;const keep=cur;cur=c;show();cur=keep}clearTimeout(t);t=setTimeout(settle,140)},{passive:true});
-  if('onscrollend' in window)feed.addEventListener('scrollend',()=>{clearTimeout(t);settle()});
-  addEventListener('resize',()=>{feed.scrollLeft=CENTER*feed.clientWidth});
+  place(true);
+  // Geste : on décide au premier mouvement net si c'est horizontal (changer de catégorie) ou vertical (défiler les cartes).
+  let sx=null,sy=0,lock=null,hist=[];
+  feed.addEventListener('touchstart',e=>{if(e.touches.length!==1){sx=null;return}sx=e.touches[0].clientX;sy=e.touches[0].clientY;lock=null;dx=0;hist=[]},{passive:true});
+  feed.addEventListener('touchmove',e=>{
+    if(sx===null)return;const x=e.touches[0].clientX,ddx=x-sx,ddy=e.touches[0].clientY-sy;
+    if(lock===null){if(Math.abs(ddx)<8&&Math.abs(ddy)<8)return;lock=Math.abs(ddx)>Math.abs(ddy)?'h':'v'}
+    if(lock!=='h')return;e.preventDefault();dx=ddx;hist.push([performance.now(),x]);if(hist.length>6)hist.shift();place(true);
+  },{passive:false});
+  const end=()=>{
+    if(lock==='h'){const W=feed.clientWidth,a=hist[0],b=hist[hist.length-1],v=a&&b&&b[0]>a[0]?(b[1]-a[1])/(b[0]-a[0]):0;
+      const dir=dx<-W*.22||(v<-.35&&dx<-20)?1:dx>W*.22||(v>.35&&dx>20)?-1:0;dir?goCat(dir):(dx=0,place(false))}
+    sx=null;lock=null};
+  feed.addEventListener('touchend',end);feed.addEventListener('touchcancel',end);
+  // Pavé tactile d'ordinateur : un glissement horizontal change de catégorie.
+  let wheelLock=0;
+  feed.addEventListener('wheel',e=>{if(Math.abs(e.deltaX)>Math.abs(e.deltaY)&&Math.abs(e.deltaX)>25&&performance.now()>wheelLock){wheelLock=performance.now()+600;goCat(e.deltaX>0?1:-1)}},{passive:true});
+  addEventListener('resize',()=>place(true));
   cols.forEach((col,ci)=>col.addEventListener('scroll',()=>{
     const mid=col.scrollTop+col.clientHeight/2,cs=col.children;let lo=0,hi=cs.length-1;
     while(lo<hi){const m=(lo+hi+1)>>1;if(cs[m].offsetTop<=mid)lo=m;else hi=m-1}
