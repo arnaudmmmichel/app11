@@ -39,8 +39,6 @@ header{display:flex;align-items:center;justify-content:space-between;padding:14p
 .more{align-self:center;margin-top:22px;color:var(--mute);font-size:13px;display:flex;flex-direction:column;align-items:center;gap:2px}
 .more i{font-style:normal;font-size:18px;animation:b 1.6s ease-in-out infinite}
 @keyframes b{50%{transform:translateY(4px)}}
-.end .in{text-align:center;align-items:center}
-.end .tick{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--card);font-size:24px;color:var(--c)}
 .in{margin:auto 0;width:100%;max-width:520px;align-self:center;display:flex;flex-direction:column;gap:18px}
 .kicker{font-size:14px;color:var(--mute);margin:0}
 h1{font:700 32px/1.08 -apple-system,BlinkMacSystemFont,"SF Pro Display","Inter",sans-serif;letter-spacing:-.02em;margin:0;text-wrap:balance}
@@ -91,7 +89,6 @@ h1.eu{font-size:clamp(34px,10vw,48px);line-height:1.1;overflow-wrap:anywhere}
 .tri b{display:block;font-size:13px;font-weight:500;color:var(--mute)}
 .nav{display:flex;align-items:center;gap:14px;padding:8px 22px 14px}
 .nav button{width:44px;height:44px;border-radius:50%;border:0;background:var(--card);color:var(--ink);font-size:20px;cursor:pointer}
-.nav button:disabled{opacity:.3}
 .dots{flex:1;display:flex;justify-content:center;gap:10px}
 .dots span{width:7px;height:7px;border-radius:50%;background:#3a3a3c;transition:background .2s,transform .2s}
 .dots span.on{background:var(--c);transform:scale(1.35)}
@@ -143,19 +140,44 @@ const R={
 };
 const feed=document.getElementById('feed');
 const catEl=document.getElementById('cat'),countEl=document.getElementById('count'),dotsEl=document.getElementById('dots'),prev=document.getElementById('prev'),next=document.getElementById('next');
-let DATA=null,cols=[],cur=0,pos=KEYS.map(()=>0);
-const store={get(){try{return JSON.parse(localStorage.getItem('app11.pos')||'null')}catch(e){return null}},set(v){try{localStorage.setItem('app11.pos',JSON.stringify(v))}catch(e){}}};
-const NEXT=ci=>ci<KEYS.length-1?`Swipez pour passer à « ${esc(CATS[KEYS[ci+1]].n)} »`:'Vous avez fait le tour des catégories';
+const NK=KEYS.length,mod=i=>((i%NK)+NK)%NK,BATCH=12;
+let DATA=null,cols=[],cur=0;
+// Ordre aléatoire : chaque catégorie a une graine ; le tour r est un mélange déterministe (graine + r), donc la position se retrouve après relance sans stocker l'ordre.
+// Toutes les cartes passent une fois avant qu'un nouveau tour (remélangé) recommence, sans répéter la dernière carte du tour précédent.
+const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const deck=[];// par catégorie : {pool, seed, rounds:[ordre…], idx (carte affichée), end (prochaine carte à rendre), pinned}
+const order=(d,r)=>{
+  while(d.rounds.length<=r){const k=d.rounds.length,o=d.pool.map((_,i)=>i),R=rng(d.seed+k*7919);
+    for(let i=o.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[o[i],o[j]]=[o[j],o[i]]}
+    const last=k?d.rounds[k-1][d.pool.length-1]:-1;if(o.length>1&&o[0]===last)[o[0],o[1]]=[o[1],o[0]];
+    d.rounds.push(o)}
+  return d.rounds[r]};
+const cardAt=(d,s)=>d.pool[order(d,Math.floor(s/d.pool.length))[s%d.pool.length]];
+const store={get(){try{return JSON.parse(localStorage.getItem('app11.v2')||'null')}catch(e){return null}},set(v){try{localStorage.setItem('app11.v2',JSON.stringify(v))}catch(e){}}};
+// On ne garde que la catégorie et l'intro déjà vue : l'ordre des cartes est neuf à chaque ouverture.
+const save=()=>{const sv=store.get()||{};store.set({cur,intro:sv.intro||deck[cur].atPin})};
 const show=()=>{
-  const c=CATS[KEYS[cur]],n=DATA[KEYS[cur]].length,k=pos[cur];
+  const c=CATS[KEYS[cur]],d=deck[cur],n=d.pool.length;
   catEl.innerHTML=`<span class="dot" style="--c:${c.c}"></span><span>${esc(c.n)}</span>`;
-  countEl.textContent=k<n?`${k+1} / ${n}`:'Fin';
-  [...dotsEl.children].forEach((d,i)=>d.classList.toggle('on',i===cur));
-  prev.disabled=cur===0;next.disabled=cur===KEYS.length-1;
+  const r=Math.floor(d.idx/n);countEl.textContent=d.atPin?'Intro':`${d.idx%n+1} / ${n}${r?` · tour ${r+1}`:''}`;
+  [...dotsEl.children].forEach((x,i)=>x.classList.toggle('on',i===cur));
 };
-const save=()=>store.set({cur,pos:Object.fromEntries(KEYS.map((k,i)=>[k,pos[i]]))});
-const goCat=i=>{if(i<0||i>=KEYS.length)return;feed.scrollTo({left:i*feed.clientWidth,behavior:'smooth'})};
-const goCard=d=>{const col=cols[cur],cs=col.children,k=Math.max(0,Math.min(cs.length-1,pos[cur]+d));col.scrollTo({top:cs[k].offsetTop,behavior:'smooth'})};
+// Quiz : les réponses sont aussi mélangées à chaque affichage.
+const shuffleOpts=(c,s)=>{if(c.t!=='quiz')return c;const R=rng(s*31+c.o.length),o=c.o.map((t,i)=>({t,i}));for(let i=o.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[o[i],o[j]]=[o[j],o[i]]}return{...c,o:o.map(x=>x.t),a:o.findIndex(x=>x.i===c.a)}};
+const cardHTML=(k,c,s)=>`<section class="card" data-s="${s}"${c.t==='quiz'?` data-a="${c.a}"`:''}><div class="in">${R[c.t](c,k)}</div><p class="more"><span>Suite</span><i>↓</i></p></section>`;
+const grow=ci=>{
+  const d=deck[ci],k=KEYS[ci],col=cols[ci];let h='';
+  for(let i=0;i<BATCH;i++,d.end++){const c=shuffleOpts(cardAt(d,d.end),d.seed+d.end);h+=cardHTML(k,c,d.end)}
+  col.insertAdjacentHTML('beforeend',h);
+  col.querySelectorAll('.map:not([data-obs])').forEach(m=>{m.dataset.obs='1';mapIO.observe(m)});
+};
+// Catégories en boucle : les 10 colonnes restent dans la page ; la propriété CSS order place la catégorie courante au milieu,
+// et on recentre sans animation quand le défilement s'arrête. Chaque colonne garde ainsi sa position verticale.
+const CENTER=Math.floor(NK/2);
+const layout=()=>{cols.forEach((col,i)=>col.style.order=mod(i-cur+CENTER));feed.scrollLeft=CENTER*feed.clientWidth};
+const visIdx=()=>Math.round(feed.scrollLeft/feed.clientWidth);
+const goCat=dir=>feed.scrollTo({left:(visIdx()+dir)*feed.clientWidth,behavior:'smooth'});
+const goCard=dir=>{const col=cols[cur],cs=[...col.children],k=cs.findIndex(x=>x.offsetTop+x.offsetHeight/2>col.scrollTop),t=cs[Math.max(0,Math.min(cs.length-1,k+dir))];col.scrollTo({top:t.offsetTop,behavior:'smooth'})};
 let world=null;
 const drawMap=box=>{
   if(!world||box.dataset.done)return;const W=box.clientWidth,H=box.clientHeight;if(!W||!H)return;
@@ -173,32 +195,44 @@ const drawMap=box=>{
 };
 const mapIO=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){drawMap(e.target);if(e.target.dataset.done)mapIO.unobserve(e.target)}}),{rootMargin:'300px'});
 const build=()=>{
-  feed.innerHTML=KEYS.map((k,ci)=>{const g=DATA[k];return `<div class="col" data-c="${ci}" style="--c:${CATS[k].c}" aria-label="${esc(CATS[k].n)}">${g.map((c,j)=>`<section class="card" data-k="${k}" data-j="${j}" aria-label="Carte ${j+1} sur ${g.length}"><div class="in">${R[c.t](c,k)}</div><p class="more"><span>Suite</span><i>↓</i></p></section>`).join('')}
-    <section class="card end"><div class="in"><div class="tick">✓</div><h1>Série terminée</h1><p class="sub">${NEXT(ci)}</p><button class="reveal again">Recommencer la série</button></div></section></div>`}).join('');
+  const saved=store.get()||{};
+  const S=crypto.getRandomValues(new Uint32Array(NK));
+  KEYS.forEach((k,i)=>{const all=DATA[k];
+    const pool=all.filter(c=>c.t!=='eusintro'),pinned=saved.intro?[]:all.filter(c=>c.t==='eusintro');
+    deck.push({pool,seed:S[i]|0,rounds:[],idx:0,end:0,pinned,atPin:false})});
+  feed.innerHTML=KEYS.map((k,ci)=>`<div class="col" data-c="${ci}" style="--c:${CATS[k].c}" aria-label="${esc(CATS[k].n)}">${deck[ci].pinned.map(c=>`<section class="card" data-s="-1"><div class="in">${R[c.t](c,k)}</div><p class="more"><span>Suite</span><i>↓</i></p></section>`).join('')}</div>`).join('');
   cols=[...feed.children];
+  cols.forEach((_,ci)=>{grow(ci);deck[ci].atPin=!!cols[ci].querySelector('[data-s="-1"]')});
   dotsEl.innerHTML=KEYS.map(k=>`<span style="--c:${CATS[k].c}"></span>`).join('');
-  const saved=store.get();
-  if(saved&&saved.pos)KEYS.forEach((k,i)=>{const n=+saved.pos[k]||0;pos[i]=Math.min(n,DATA[k].length);cols[i].scrollTop=cols[i].children[pos[i]].offsetTop});
-  if(saved&&saved.cur>=0&&saved.cur<KEYS.length){cur=saved.cur;feed.scrollLeft=cur*feed.clientWidth}
-  feed.addEventListener('scroll',()=>{const i=Math.round(feed.scrollLeft/feed.clientWidth);if(i!==cur&&i>=0&&i<KEYS.length){cur=i;show();save()}},{passive:true});
-  cols.forEach((col,ci)=>col.addEventListener('scroll',()=>{const mid=col.scrollTop+col.clientHeight/2,cs=col.children;let lo=0,hi=cs.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(cs[m].offsetTop<=mid)lo=m;else hi=m-1}if(lo!==pos[ci]){pos[ci]=lo;if(ci===cur)show();save()}},{passive:true}));
-  document.querySelectorAll('.map').forEach(m=>mapIO.observe(m));
-  show();
+  if(Number.isInteger(saved.cur)&&saved.cur>=0&&saved.cur<NK)cur=saved.cur;
+  layout();
+  let t=0;
+  const settle=()=>{const v=visIdx();if(v!==CENTER){cur=mod(cur+v-CENTER);layout();show();save()}};
+  feed.addEventListener('scroll',()=>{const c=mod(cur+visIdx()-CENTER);if(c!==+dotsEl.dataset.on){dotsEl.dataset.on=c;const keep=cur;cur=c;show();cur=keep}clearTimeout(t);t=setTimeout(settle,140)},{passive:true});
+  if('onscrollend' in window)feed.addEventListener('scrollend',()=>{clearTimeout(t);settle()});
+  addEventListener('resize',()=>{feed.scrollLeft=CENTER*feed.clientWidth});
+  cols.forEach((col,ci)=>col.addEventListener('scroll',()=>{
+    const mid=col.scrollTop+col.clientHeight/2,cs=col.children;let lo=0,hi=cs.length-1;
+    while(lo<hi){const m=(lo+hi+1)>>1;if(cs[m].offsetTop<=mid)lo=m;else hi=m-1}
+    const d=deck[ci],s=+cs[lo].dataset.s,pin=s<0,idx=Math.max(0,s);
+    if(idx!==d.idx||pin!==d.atPin){d.idx=idx;d.atPin=pin;if(ci===cur)show();save()}
+    if(cs.length-lo<6)grow(ci);
+  },{passive:true}));
+  show();save();
 };
 feed.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   const card=b.closest('.card');
-  if(b.classList.contains('again')){const col=card.parentElement;col.scrollTo({top:0,behavior:'smooth'});return}
   if(b.classList.contains('opt')){
-    const c=DATA[card.dataset.k][card.dataset.j];const i=+b.dataset.i;
-    card.querySelectorAll('.opt').forEach(x=>{x.disabled=true;if(+x.dataset.i===c.a)x.classList.add('ok')});
-    if(i!==c.a)b.classList.add('ko');
+    const a=+card.dataset.a,i=+b.dataset.i;
+    card.querySelectorAll('.opt').forEach(x=>{x.disabled=true;if(+x.dataset.i===a)x.classList.add('ok')});
+    if(i!==a)b.classList.add('ko');
     card.querySelector('.in').classList.add('done');
   }
   if(b.classList.contains('reveal'))card.querySelector('.in').classList.add('shown');
 });
-prev.addEventListener('click',()=>goCat(cur-1));next.addEventListener('click',()=>goCat(cur+1));
-document.addEventListener('keydown',e=>{if(!DATA)return;const m={ArrowRight:()=>goCat(cur+1),ArrowLeft:()=>goCat(cur-1),ArrowDown:()=>goCard(1),ArrowUp:()=>goCard(-1)}[e.key];if(m){e.preventDefault();m()}});
+prev.addEventListener('click',()=>goCat(-1));next.addEventListener('click',()=>goCat(1));
+document.addEventListener('keydown',e=>{if(!DATA)return;const m={ArrowRight:()=>goCat(1),ArrowLeft:()=>goCat(-1),ArrowDown:()=>goCard(1),ArrowUp:()=>goCard(-1)}[e.key];if(m){e.preventDefault();m()}});
 fetch('data/cards.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{DATA=d;build()})
   .catch(()=>{document.getElementById('loading').textContent='Impossible de charger les cartes. Rechargez la page.'});
 fetch('countries-110m.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(t=>{
